@@ -9,6 +9,16 @@ const SEARCH_QUERY = `
   }
 `;
 
+const ADD_TO_MY_BOOKS_MUTATION = `
+  mutation AddBookToLibrary($object: UserBookCreateInput!) {
+    insert_user_book(object: $object) {
+      id
+      error
+      user_book { id }
+    }
+  }
+`;
+
 export interface BookHit {
     id: string;
     title?: string;
@@ -62,6 +72,30 @@ export const searchBooks = async (q: string, page = 1, perPage = 25): Promise<{ 
         }),
         total: (typesense && typesense.found) || 0,
     };
+};
+
+export const addBookToMyBooks = async (bookId: number): Promise<void> => {
+    if (!Number.isInteger(bookId) || bookId < 1) {
+        throw new Error('Invalid Hardcover book ID');
+    }
+
+    const res = await fetch('/api/hardcover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            query: ADD_TO_MY_BOOKS_MUTATION,
+            variables: { object: { book_id: bookId, status_id: 1 } },
+            operationName: 'AddBookToLibrary',
+        }),
+    });
+    if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    }
+    const json = await res.json();
+    if (json.errors) throw new Error(JSON.stringify(json.errors));
+    const result = json.data?.insert_user_book;
+    if (result?.error) throw new Error(`Hardcover: ${typeof result.error === 'string' ? result.error : JSON.stringify(result.error)}`);
+    if (!result?.user_book?.id) throw new Error('Hardcover did not add the book to your library');
 };
 
 export const bookUrl = (slug?: string | null) => (slug ? `https://hardcover.app/books/${encodeURIComponent(slug)}` : null);

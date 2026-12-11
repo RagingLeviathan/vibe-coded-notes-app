@@ -17,7 +17,12 @@ const BookCover: React.FC<{ book: BookDetails }> = ({ book }) => {
   );
 };
 
-const BookCard: React.FC<{ book: BookDetails }> = ({ book }) => {
+const BookCard: React.FC<{
+  book: BookDetails;
+  onAddToMyBooks?: (book: BookDetails) => void;
+  addingToMyBooks?: boolean;
+  inMyBooks?: boolean;
+}> = ({ book, onAddToMyBooks, addingToMyBooks = false, inMyBooks = false }) => {
   const url = bookUrl(book.slug);
   return (
     <li className="book-result">
@@ -34,6 +39,16 @@ const BookCard: React.FC<{ book: BookDetails }> = ({ book }) => {
         <div className="mt-2 flex flex-wrap gap-2">
           {book.id != null && <Link to={addNoteLink({ ...book, id: book.id })} className="text-sm px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600">Add note</Link>}
           {url && <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm px-3 py-1 rounded bg-gray-200 text-gray-800 hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600">View on Hardcover</a>}
+          {onAddToMyBooks && book.id != null && (
+            <button
+              type="button"
+              onClick={() => onAddToMyBooks(book)}
+              disabled={addingToMyBooks || inMyBooks}
+              className="text-sm px-3 py-1 rounded bg-green-600 text-white hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 disabled:opacity-60"
+            >
+              {addingToMyBooks ? 'Adding…' : inMyBooks ? 'In My Books' : 'Add to My Books'}
+            </button>
+          )}
         </div>
       </div>
     </li>

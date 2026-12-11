@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import BookCard, { BookDetails } from '../components/BookCard';
-import { safeCoverUrl } from '../services/hardcover';
+import { addBookToMyBooks, safeCoverUrl, searchBooks } from '../services/hardcover';
 
 interface HardcoverBook {
   id?: number | null;
@@ -55,6 +55,14 @@ const MyBooks: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [books, setBooks] = useState<BookDetails[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<BookDetails[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [addingBookId, setAddingBookId] = useState<string | null>(null);
+  const [addedBookIds, setAddedBookIds] = useState<string[]>([]);
+  const [addSuccess, setAddSuccess] = useState<string | null>(null);
 
   const fetchMyBooks = async () => {
     setLoading(true);
@@ -83,11 +91,93 @@ const MyBooks: React.FC = () => {
     }
   };
 
+  const searchForBooks = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const query = searchTerm.trim();
+    if (!query) return;
+
+    setSearchLoading(true);
+    setSearchError(null);
+    setAddSuccess(null);
+    setSearchResults([]);
+    setHasSearched(false);
+    try {
+      const { hits } = await searchBooks(query, 1, 25);
+      setSearchResults(hits);
+      setHasSearched(true);
+    } catch (err: any) {
+      setSearchError(err && err.message ? err.message : String(err));
+    } finally {
+      setSearchLoading(false);
+    }
+  };
+
+  const addToMyBooks = async (book: BookDetails) => {
+    if (book.id == null) return;
+    const bookId = String(book.id);
+    setAddingBookId(bookId);
+    setSearchError(null);
+    setAddSuccess(null);
+    try {
+      await addBookToMyBooks(Number(book.id));
+      setAddedBookIds((current) => current.includes(bookId) ? current : [...current, bookId]);
+      setAddSuccess(`${book.title || 'Book'} added to your Hardcover library.`);
+    } catch (err: any) {
+      setSearchError(err && err.message ? err.message : String(err));
+    } finally {
+      setAddingBookId(null);
+    }
+  };
+
   return (
     <div className="mx-auto p-4 max-w-4xl">
       <h1 className="text-3xl font-bold mb-4 text-blue-700 dark:text-blue-300">My Books</h1>
 
-      <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">This will POST a GraphQL query for your books to the backend proxy at <code className="bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded">/api/hardcover</code>.</p>
+      <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">Search Hardcover's catalog and add a book to your library, or fetch your existing books.</p>
+
+      <form onSubmit={searchForBooks} className="mb-4 flex space-x-2">
+        <input
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          placeholder="Search Hardcover by title, author or series"
+          className="flex-1 p-2 rounded border dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100"
+        />
+        <button type="submit" disabled={searchLoading || searchTerm.trim() === ''} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-60">
+          {searchLoading ? 'Searching…' : 'Search'}
+        </button>
+      </form>
+
+      {searchError && (
+        <div className="mb-4 p-3 bg-red-50 dark:bg-red-900 border border-red-200 dark:border-red-700 text-sm text-red-800 dark:text-red-200 rounded" role="alert">
+          <strong>Error:</strong> {searchError}
+        </div>
+      )}
+      {addSuccess && <p className="mb-4 text-sm text-green-700 dark:text-green-300" role="status">{addSuccess}</p>}
+
+      {hasSearched && searchResults.length === 0 && !searchError && (
+        <p className="mb-6 text-sm text-gray-600 dark:text-gray-300">No books found for that search.</p>
+      )}
+
+      {searchResults.length > 0 && (
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold mb-2">Search results</h2>
+          <ul className="space-y-3">
+            {searchResults.map((book) => {
+              const bookId = book.id == null ? '' : String(book.id);
+              const inMyBooks = books.some((libraryBook) => String(libraryBook.id) === bookId) || addedBookIds.includes(bookId);
+              return (
+                <BookCard
+                  key={bookId}
+                  book={book}
+                  onAddToMyBooks={addToMyBooks}
+                  addingToMyBooks={addingBookId === bookId}
+                  inMyBooks={inMyBooks}
+                />
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       <div className="mb-4">
         <button onClick={fetchMyBooks} disabled={loading} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-60">{loading ? 'Loading…' : 'Fetch my books'}</button>
